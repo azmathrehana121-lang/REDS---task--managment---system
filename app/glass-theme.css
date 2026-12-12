@@ -1,0 +1,61 @@
+@import url("https://fonts.googleapis.com/css2?family=Audiowide&family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap");
+
+/* Shared visual tokens copied from REDS Task Hub - No Login.html. */
+:root {
+  color-scheme: dark;
+  --bg: #05070d; --ink: #f4f7ff; --muted: #aab3c8; --dim: #8590a8;
+  --edge: rgba(255,255,255,.13); --edge2: rgba(255,255,255,.26); --line: rgba(255,255,255,.09);
+  --panel: rgba(255,255,255,.055); --panel2: rgba(255,255,255,.1);
+  --g: #5bbc55; --gi: #8bf084; --done: #5ad86a; --late: #ffb547; --over: #ff4f6d;
+  --open: #38d1ff; --rev: #a98bff; --todo: #6f7c99;
+  --late-i: #ffc977; --over-i: #ff8a9e; --open-i: #86e3ff;
+  --t-sw: #38d1ff; --t-hw: #ffb547; --t-id: #ff6fb5; --t-pr: #a98bff; --t-pc: #5ad86a; --t-md: #ff8657;
+  --disp: "Unbounded", "Manrope", system-ui, sans-serif;
+  --spring: cubic-bezier(.34,1.56,.64,1);
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--disp); --font-sora: var(--disp);
+  --brand: var(--g); --brand-600: var(--gi); --brand-700: var(--gi); --brand-soft: rgba(91,188,85,.12); --brand-line: rgba(91,188,85,.55);
+  --surface: rgba(18,24,40,.82); --surface-2: var(--panel); --border: var(--edge); --border-strong: var(--edge2);
+  --text: var(--ink); --text-2: var(--muted); --ok: var(--done); --ok-soft: rgba(90,216,106,.15);
+  --warn: var(--late-i); --warn-soft: rgba(255,181,71,.08); --bad: var(--over-i); --bad-soft: rgba(255,79,109,.1);
+  --info: var(--open-i); --info-soft: rgba(56,209,255,.1); --focus: 0 0 0 4px rgba(91,188,85,.22);
+}
+html { background: var(--bg); }
+body { isolation: isolate; background: transparent; color: var(--ink); font-family: var(--font-body); }
+body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
+body::before { z-index: -2; background: radial-gradient(70vw 60vh at 4% -8%,rgba(91,188,85,.42),transparent 62%),radial-gradient(55vw 55vh at 102% 4%,rgba(56,209,255,.26),transparent 62%),radial-gradient(65vw 60vh at 88% 108%,rgba(169,139,255,.32),transparent 62%),radial-gradient(45vw 45vh at 6% 104%,rgba(255,79,109,.2),transparent 62%),var(--bg); }
+body::after { z-index: -1; background: radial-gradient(rgba(255,255,255,.085) 1px,transparent 1.5px) 0 0/14px 14px; mask-image: linear-gradient(180deg,#000,rgba(0,0,0,.35) 60%,transparent); }
+body :focus-visible { outline: 2px solid var(--gi); outline-offset: 3px; }
+body select option, body select optgroup { background: #121828; color: var(--ink); }
+.glass-admin { max-width: 1320px; width: 100%; margin: 0 auto; min-height: 100dvh; padding: 14px max(4vw,16px) 100px; font: 16px/1.5 var(--font-body); }
+.glass-admin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid var(--edge); padding: 16px 20px; border-radius: 24px; background: rgba(18,24,40,.5); backdrop-filter: blur(24px) saturate(180%); margin-bottom: 32px; }
+.glass-admin-head a { color: var(--ink); text-decoration: none; }
+.glass-admin-head a span { font: 28px/1 "Audiowide",sans-serif; color: var(--gi); text-shadow: 0 0 18px rgba(91,188,85,.75); }
+.glass-admin-head sup { color: var(--gi); margin-right: 12px; }
+.glass-admin .admin-page-header h1 { font: 600 clamp(28px,4.2vw,52px)/1.08 var(--disp); letter-spacing: -.02em; }
+.glass-admin .admin-card { border: 1px solid var(--edge); border-radius: 22px; background: linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03)); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); padding: 20px; overflow-x: auto; }
+.glass-admin .admin-card h2 { font: 600 20px/1.2 var(--disp); color: var(--ink); }
+.glass-admin .admin-metric strong { font: 600 44px/1 var(--disp); color: var(--gi); }
+.glass-admin .admin-table th { color: var(--dim); background: transparent; border-color: var(--edge); }
+.glass-admin .admin-table td { color: var(--ink); border-color: var(--line); }
+.glass-admin .admin-table tr:hover td { background: rgba(255,255,255,.05); }
+.glass-admin .admin-button, .glass-admin .user-modal button { border: 1px solid var(--edge); min-height: 44px; border-radius: 14px; background: rgba(255,255,255,.07); color: var(--ink); font: 700 15px/1.5 var(--font-body); }
+.glass-admin .admin-button:not(.secondary), .glass-admin .user-modal-actions button:last-child { background: linear-gradient(#8ff08a,#43b34f); color: #03170a; border-color: rgba(200,255,190,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px -8px rgba(91,188,85,.5); }
+.glass-admin .admin-button:hover { filter: brightness(1.08); }
+.glass-admin .admin-badge { border-radius: 999px; background: var(--panel2); color: var(--muted); }
+.glass-admin .admin-badge.good { color: var(--gi); background: rgba(90,216,106,.15); }
+.glass-admin .user-modal-backdrop { background: rgba(3,5,10,.55); backdrop-filter: blur(6px); }
+.glass-admin .user-modal { border-radius: 28px; background: linear-gradient(160deg,rgba(40,48,72,.96),rgba(14,18,32,.98)); border: 1px solid var(--edge2); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.28),0 40px 100px -30px rgba(0,0,0,.95); }
+.glass-admin .user-modal input { background: rgba(255,255,255,.06); border: 1px solid var(--edge); color: var(--ink); border-radius: 14px; min-height: 46px; }
+.glass-admin .user-modal label, .glass-admin .user-modal p { color: var(--muted); }
+.reds-signup-heading { margin-bottom: 24px; }
+.reds-signup-heading h1 { font: 600 28px/1.2 var(--disp); letter-spacing: -.02em; color: var(--ink); margin: 0 0 10px; }
+.reds-signup-heading p { color: var(--muted); margin: 0; }
+.reds-signup-card .auth-field { gap: 7px; margin-bottom: 16px; }
+.reds-signup-card .auth-field label { font: 700 14px/1.5 var(--font-body); color: var(--ink); }
+.reds-signup-card .auth-field input { margin: 0; }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation: none!important; transition: none!important; scroll-behavior: auto!important; } }
+
+.glass-admin-head { position:sticky; top:12px; z-index:16; }
+.glass-admin .user-form-error { color:var(--over-i); }
+.glass-admin .user-modal-close { border-radius:50%; }
