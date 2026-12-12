@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { GlassIcon } from "../glass-icons";
+
 type Person = { id: string; name: string; email: string };
 type Member = { userId: string; role: string; user: Person };
 type Project = { id: string; name: string; key: string; description: string; workspaceId: string };
@@ -182,14 +184,15 @@ export function WorkApp() {
   </article>;
 
   if (loading) return <main className="wk-loading">Loading your workspace…</main>;
-  return <div className="wk-app">
-    <header className="wk-global"><a className="wk-brand" href="/work"><b>R</b> REDS <span>Projects</span></a><div className="wk-global-actions"><button onClick={() => navigate("Notifications")}>Notifications {notices.filter(n => !n.readAt).length > 0 && <b className="wk-count">{notices.filter(n => !n.readAt).length}</b>}</button><span>{user?.name}</span><button onClick={() => void run(async () => { await fetch("/api/auth/signout", { method: "POST" }); window.location.href = new URL("/signin", window.location.origin).href; })}>Sign out</button></div></header>
+  return <div className="wk-app" data-view={view}>
+    <div className="wk-spectrum" aria-hidden="true" />
+    <header className="wk-global"><a className="wk-brand" href="/work"><span className="wk-wordmark">REDS</span><sup>™</sup><span className="wk-product">Task Hub</span></a><div className="wk-global-actions"><button onClick={() => navigate("Notifications")}>Notifications {notices.filter(n => !n.readAt).length > 0 && <b className="wk-count">{notices.filter(n => !n.readAt).length}</b>}</button><span className="wk-profile"><span className="wk-profile-icon" aria-hidden="true"><GlassIcon view="People" /></span>{user?.name}</span><button onClick={() => void run(async () => { await fetch("/api/auth/signout", { method: "POST" }); window.location.href = new URL("/signin", window.location.origin).href; })}>Sign out</button></div></header>
     <aside className="wk-sidebar">
       <Select title="Workspace" value={workspaceId} onChange={id => { setWorkspaceId(id); setProjectId(workspaces.find(w => w.id === id)?.projects[0]?.id ?? ""); setFilters(EMPTY_FILTERS); }} options={workspaces.map(w => ({ value: w.id, label: w.name }))} blank={workspaces.length ? undefined : "No workspaces yet"} />
       <button className="wk-text-button" onClick={() => setModal("workspace")}>+ New workspace</button>
       <Select title="Project" value={projectId} onChange={id => { setProjectId(id); setFilters(EMPTY_FILTERS); setPage(1); }} options={(workspace?.projects ?? []).map(p => ({ value: p.id, label: `${p.key} · ${p.name}` }))} blank={workspace?.projects.length ? undefined : "Choose or create a project"} />
       {workspaceAdmin && <button className="wk-text-button" onClick={() => setModal("project")}>+ New project</button>}
-      <nav aria-label="Project navigation">{views.map(v => <button key={v} className={view === v ? "active" : ""} aria-current={view === v ? "page" : undefined} onClick={() => navigate(v)}>{v}</button>)}</nav>
+      <nav aria-label="Project navigation">{views.map(v => <button key={v} className={view === v ? "active" : ""} aria-current={view === v ? "page" : undefined} onClick={() => navigate(v)} title={v}><span className="wk-dock-icon"><GlassIcon view={v} /></span><span className="wk-dock-label">{v}</span></button>)}</nav>
       <div className="wk-sidebar-foot">{workspaceAdmin ? "Workspace administrator" : "Workspace member"}<small>Project access is managed separately.</small></div>
     </aside>
     <main className="wk-main">
