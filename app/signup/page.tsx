@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AuthBrand } from "../auth-brand";
+import "../signin/signin.css";
 
 export default function SignUp() {
   const [name, setName] = useState("");
@@ -34,24 +36,21 @@ export default function SignUp() {
   };
 
   return (
-    <div className="auth-page">
-      <main className="auth-card">
-        <div className="auth-brand">
-          <span className="ws-logo" aria-hidden="true">R</span>
-        </div>
-
-        <div className="auth-heading">
+    <main className="reds-signin">
+      <AuthBrand />
+      <section className="reds-signin-side"><div className="reds-signin-card reds-signup-card">
+<div className="reds-signup-heading">
           <h1>Create your account</h1>
           <p>Join the REDS project workspace.</p>
         </div>
 
         {error && (
-          <div className="auth-alert" role="alert">
+          <div className="reds-signin-error" role="alert">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="reds-signin-form">
           <div className="auth-field">
             <label htmlFor="signup-name">Full name</label>
             <input id="signup-name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -67,16 +66,16 @@ export default function SignUp() {
             <input id="signup-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
 
-          <button type="submit" disabled={loading} className="auth-submit">
+          <button type="submit" disabled={loading} className="reds-signin-submit">
             {loading ? "Creating account…" : "Create account"}
           </button>
         </form>
 
-        <div className="auth-footer">
+        <div className="reds-signin-account">
           Already have an account?
           <Link href="/signin">Sign in</Link>
         </div>
-      </main>
-    </div>
+      </div></section>
+    </main>
   );
 }
