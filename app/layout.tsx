@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./workspace.css";
+import "./glass-theme.css";
 
 export const metadata: Metadata = {
   title: "REDS Project Workspace",
