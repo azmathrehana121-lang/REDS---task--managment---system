@@ -10,7 +10,7 @@ export async function signedIn() {
   return user;
 }
 export type Actor = Awaited<ReturnType<typeof signedIn>>;
-export const taskScope = (userId: string) => ({ project: { members: { some: { userId } } } });
+export const taskScope = (userId: string, role?: string) => ({ project: { members: { some: { userId } } }, ...(role === "employee" ? { assigneeId: userId } : {}) });
 export async function workspaceAccess(user: Actor, id: string, admin = false) {
   const membership = await prisma.membership.findUnique({ where: { workspaceId_userId: { workspaceId: id, userId: user.id } } });
   if (!membership) throw new ApiError(404, "Workspace not found.");
@@ -24,7 +24,7 @@ export async function projectAccess(user: Actor, id: string, admin = false) {
   return member;
 }
 export async function issueAccess(user: Actor, id: string) {
-  const task = await prisma.task.findFirst({ where: { id, ...taskScope(user.id) } });
+  const task = await prisma.task.findFirst({ where: { id, ...taskScope(user.id, user.role) } });
   if (!task) throw new ApiError(404, "Issue not found.");
   return task;
 }
