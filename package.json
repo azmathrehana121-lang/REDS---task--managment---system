@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "prisma generate && next build --webpack",
     "seed": "prisma generate && tsx prisma/seed.ts",
+    "seed:demo": "prisma generate --config prisma7.config.ts && tsx prisma/seed-demo.ts",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate && prisma skills sync || exit 0",
