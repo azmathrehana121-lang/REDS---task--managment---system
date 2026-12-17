@@ -2,7 +2,7 @@
 
 /* Shared visual tokens copied from REDS Task Hub - No Login.html. */
 :root {
-  color-scheme: dark;
+  color-scheme: only dark;
   --bg: #05070d; --ink: #f4f7ff; --muted: #aab3c8; --dim: #8590a8;
   --edge: rgba(255,255,255,.13); --edge2: rgba(255,255,255,.26); --line: rgba(255,255,255,.09);
   --panel: rgba(255,255,255,.055); --panel2: rgba(255,255,255,.1);
