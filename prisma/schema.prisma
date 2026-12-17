@@ -65,6 +65,7 @@ model Task {
   parent Task? @relation("Hierarchy", fields: [parentId], references: [id])
   children Task[] @relation("Hierarchy")
   sprintId String?
+  backlogEnteredAt DateTime?
   sprint Sprint? @relation(fields: [sprintId], references: [id])
   resolvedAt DateTime?
   version Int @default(0)
