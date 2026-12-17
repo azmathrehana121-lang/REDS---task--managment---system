@@ -236,7 +236,7 @@ const handler = api(async (req, ctx) => {
         await tx.projectMember.upsert({ where: { projectId_userId: { projectId, userId: assigneeId } }, create: { projectId, userId: assigneeId, role: "MEMBER" }, update: {} });
       }
       if (sprintId && !await tx.sprint.findFirst({ where: { id: sprintId, projectId, status: { not: "COMPLETED" } } })) throw new ApiError(400, "Choose an open sprint in this project.");
-      const task = await tx.task.create({ data: { ...fields, sprintId, projectId, number: project.nextNumber, title: text(body.title, "Summary", 300), description: text(body.description ?? "", "Description", 30000, false), type, priority: choice(body.priority ?? "MEDIUM", PRIORITIES, "priority"), assigneeId, reporterId: user.id, parentId, position: project.nextNumber, events: { create: { actorId: user.id, actorName: user.name, changes: { created: true, status } } } }, include: issueInclude });
+      const task = await tx.task.create({ data: { ...fields, sprintId, backlogEnteredAt: sprintId ? null : new Date(), projectId, number: project.nextNumber, title: text(body.title, "Summary", 300), description: text(body.description ?? "", "Description", 30000, false), type, priority: choice(body.priority ?? "MEDIUM", PRIORITIES, "priority"), assigneeId, reporterId: user.id, parentId, position: project.nextNumber, events: { create: { actorId: user.id, actorName: user.name, changes: { created: true, status } } } }, include: issueInclude });
       if (task.assigneeId && task.assigneeId !== user.id) await tx.notification.create({ data: { userId: task.assigneeId, taskId: task.id, message: `${user.name} assigned ${project.key}-${task.number} to you.` } });
       return task;
     }), 201);
@@ -272,6 +272,7 @@ const handler = api(async (req, ctx) => {
           if (!sprint) throw new ApiError(400, "Choose an open sprint in this project.");
         }
         data.sprintId = sprintId;
+        if (sprintId !== current.sprintId) data.backlogEnteredAt = sprintId ? null : new Date();
       }
       if (body.parentId !== undefined && body.parentId !== current.parentId) {
         const parentId = optionalId(body.parentId, "Parent issue");
@@ -373,7 +374,7 @@ const handler = api(async (req, ctx) => {
       }
       if (fresh.status !== "ACTIVE") throw new ApiError(409, "Only active sprints can be completed.");
       const result = await tx.sprint.update({ where: { id }, data: { status, completedAt: new Date(), result: tasks } });
-      await tx.task.updateMany({ where: { sprintId: id, status: { not: "COMPLETED" } }, data: { sprintId: null, version: { increment: 1 } } });
+      await tx.task.updateMany({ where: { sprintId: id, status: { not: "COMPLETED" } }, data: { sprintId: null, backlogEnteredAt: new Date(), version: { increment: 1 } } });
       return result;
     }));
   }
