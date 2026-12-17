@@ -22,7 +22,7 @@ async function seed() {
 
   const passwordHash = await hashPassword(password);
   const name = "System Administrator";
-  await prisma.user.upsert({ where: { email }, update: { name, password: passwordHash, role: "ADMIN" }, create: { name, email, password: passwordHash, role: "ADMIN" } });
+  await prisma.user.upsert({ where: { email }, update: { name, password: passwordHash, role: "admin" }, create: { name, email, password: passwordHash, role: "admin" } });
   console.log(`Seeded administrator account: ${email}`);
   await prisma.$disconnect();
 }
