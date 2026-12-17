@@ -1,25 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Audiowide&family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap");
 
 /* Shared visual tokens copied from REDS Task Hub - No Login.html. */
-:root {
-  color-scheme: only dark;
-  --bg: #05070d; --ink: #f4f7ff; --muted: #aab3c8; --dim: #8590a8;
-  --edge: rgba(255,255,255,.13); --edge2: rgba(255,255,255,.26); --line: rgba(255,255,255,.09);
-  --panel: rgba(255,255,255,.055); --panel2: rgba(255,255,255,.1);
-  --g: #5bbc55; --gi: #8bf084; --done: #5ad86a; --late: #ffb547; --over: #ff4f6d;
-  --open: #38d1ff; --rev: #a98bff; --todo: #6f7c99;
-  --late-i: #ffc977; --over-i: #ff8a9e; --open-i: #86e3ff;
-  --t-sw: #38d1ff; --t-hw: #ffb547; --t-id: #ff6fb5; --t-pr: #a98bff; --t-pc: #5ad86a; --t-md: #ff8657;
-  --disp: "Unbounded", "Manrope", system-ui, sans-serif;
-  --spring: cubic-bezier(.34,1.56,.64,1);
-  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--disp); --font-sora: var(--disp);
-  --brand: var(--g); --brand-600: var(--gi); --brand-700: var(--gi); --brand-soft: rgba(91,188,85,.12); --brand-line: rgba(91,188,85,.55);
-  --surface: rgba(18,24,40,.82); --surface-2: var(--panel); --border: var(--edge); --border-strong: var(--edge2);
-  --text: var(--ink); --text-2: var(--muted); --ok: var(--done); --ok-soft: rgba(90,216,106,.15);
-  --warn: var(--late-i); --warn-soft: rgba(255,181,71,.08); --bad: var(--over-i); --bad-soft: rgba(255,79,109,.1);
-  --info: var(--open-i); --info-soft: rgba(56,209,255,.1); --focus: 0 0 0 4px rgba(91,188,85,.22);
-}
+/* Theme tokens live in globals.css so CSS chunk order cannot override them. */
 html { background: var(--bg); }
 body { isolation: isolate; background: transparent; color: var(--ink); font-family: var(--font-body); }
 body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
