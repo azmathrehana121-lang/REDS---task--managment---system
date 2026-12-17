@@ -10,12 +10,18 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  admin
+  teamlead
+  employee
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
   name      String
   password  String
-  role      String   @default("OPERATOR")
+  role      UserRole @default(employee)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   memberships Membership[]
