@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { hashPassword } from "@/lib/auth";
 import { api, ApiError, signedIn, workspaceAccess, projectAccess, issueAccess } from "@/lib/access";
-import { text, choice, integer, date, ISSUE_TYPES, PRIORITIES } from "@/lib/work-validation";
+import { text, choice, integer, date, optionalId, labels, preferences as validatePreferences, ISSUE_TYPES, PRIORITIES } from "@/lib/work-validation";
 import { STATUSES, noteFor, progressFor, type TaskStatus } from "@/lib/tasks";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
-const person = { id: true, name: true, email: true } as const;
+const person = { id: true, name: true, email: true, role: true } as const;
 const issueInclude = { assignee: { select: person }, reporter: { select: person }, project: { select: { id: true, key: true, name: true } } } as const;
 const handler = api(async (req, ctx) => {
   const user = await signedIn();
@@ -15,18 +16,59 @@ const handler = api(async (req, ctx) => {
   const body = !["GET", "DELETE"].includes(method) ? await req.json().catch(() => { throw new ApiError(400, "Invalid JSON."); }) : {};
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError(400, "Expected an object.");
   const ok = (data: unknown, status = 200) => Response.json(data, { status });
+  if (user.role === "employee" && resource === "sprints" && method !== "GET") throw new ApiError(403, "Employees cannot manage sprints.");
+
+  if (resource === "people" && id && method === "DELETE") {
+    if (user.role !== "admin" && user.role !== "teamlead") throw new ApiError(403, "Only admins and team leads can delete accounts.");
+    if (id === user.id) throw new ApiError(403, "You cannot delete your own account.");
+    await prisma.$transaction(async tx => {
+      const target = await tx.user.findUnique({ where: { id }, select: { role: true } });
+      if (!target) throw new ApiError(404, "User not found.");
+      if (target.role !== "teamlead" && target.role !== "employee") throw new ApiError(403, "Admin accounts cannot be deleted here.");
+      if (user.role === "teamlead") {
+        if (target.role !== "employee") throw new ApiError(403, "Team leads can only delete employees.");
+        const sharedWorkspace = await tx.membership.findFirst({ where: { userId: id, workspace: { members: { some: { userId: user.id } } } }, select: { workspaceId: true } });
+        if (!sharedWorkspace) throw new ApiError(403, "You can only delete employees in your workspaces.");
+      }
+      await tx.task.updateMany({ where: { assigneeId: id }, data: { assigneeId: null, version: { increment: 1 } } });
+      await tx.comment.deleteMany({ where: { userId: id } });
+      const deleted = await tx.user.deleteMany({ where: { id, role: { in: user.role === "admin" ? ["teamlead", "employee"] : ["employee"] } } });
+      if (deleted.count !== 1) throw new ApiError(409, "The user's role changed. Refresh and try again.");
+    });
+    return ok({ ok: true });
+  }
+
+  if (resource === "people" && method === "GET") {
+    if (user.role !== "admin" && user.role !== "teamlead") throw new ApiError(403, "Admin or team lead access required.");
+    const workspaceId = url.searchParams.get("workspaceId") ?? "";
+    const users = await prisma.user.findMany({ where: user.role === "teamlead" ? { role: "employee" } : {}, select: { ...person, memberships: { where: { workspaceId }, select: { role: true } } }, orderBy: { name: "asc" } });
+    return ok(users.map(({ memberships, ...profile }) => ({ userId: profile.id, role: memberships[0]?.role ?? "", user: profile })));
+  }
 
   if (resource === "bootstrap" && method === "GET") {
-    const workspaces = await prisma.workspace.findMany({ where: { members: { some: { userId: user.id } } }, include: { members: { where: { userId: user.id } }, projects: { where: { members: { some: { userId: user.id } } }, orderBy: { name: "asc" } } }, orderBy: { createdAt: "asc" } });
+    const workspaces = await prisma.workspace.findMany({ include: { members: { where: { userId: user.id } }, projects: { where: { members: { some: { userId: user.id } } }, orderBy: { name: "asc" } } }, orderBy: { createdAt: "asc" } });
     const profile = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { preferences: true } });
     return ok({ user, workspaces, preferences: profile.preferences });
   }
   if (resource === "workspaces" && method === "POST" && !id) {
+    if (user.role !== "admin" && user.role !== "teamlead") throw new ApiError(403, "Only admins and team leads can create workspaces.");
     return ok(await prisma.workspace.create({ data: { name: text(body.name, "Workspace name", 80), members: { create: { userId: user.id, role: "ADMIN" } } } }), 201);
   }
   if (resource === "workspaces" && id) {
+    if (action === "employees" && method === "POST") {
+      if (user.role !== "admin" && user.role !== "teamlead") throw new ApiError(403, "Only admins and team leads can add employees.");
+      await workspaceAccess(user, id);
+      const name = text(body.name, "Name", 80);
+      const email = text(body.email, "Email", 254).toLowerCase();
+      const role = choice(body.role ?? "employee", ["teamlead", "employee"], "role") as "teamlead" | "employee";
+      if (role === "teamlead" && user.role !== "admin") throw new ApiError(403, "Only admins can add team leads.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, "Enter a valid email.");
+      if (typeof body.password !== "string" || body.password.length < 8 || body.password.length > 128) throw new ApiError(400, "Password must contain 8–128 characters.");
+      const password = await hashPassword(body.password);
+      return ok(await prisma.user.create({ data: { name, email, password, role, memberships: { create: { workspaceId: id, role: "MEMBER" } } }, select: person }), 201);
+    }
     await workspaceAccess(user, id, method !== "GET");
-    if (action === "members" && method === "GET") return ok(await prisma.membership.findMany({ where: { workspaceId: id }, include: { user: { select: person } } }));
+    if (action === "members" && method === "GET") return ok(await prisma.membership.findMany({ where: { workspaceId: id }, include: { user: { select: { ...person, role: true } } } }));
     if (action === "members" && method === "PATCH") {
       const userId = text(body.userId, "User");
       const role = choice(body.role, ["ADMIN", "MEMBER"], "role");
@@ -66,13 +108,21 @@ const handler = api(async (req, ctx) => {
     }));
   }
   if (resource === "projects" && !id && method === "POST") {
+    if (user.role !== "admin" && user.role !== "teamlead") throw new ApiError(403, "Only admins and team leads can create projects.");
     const workspaceId = text(body.workspaceId, "Workspace");
-    await workspaceAccess(user, workspaceId, true);
+    const workspace = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true } });
+    if (!workspace) throw new ApiError(404, "Workspace not found.");
     const key = text(body.key, "Project key", 10).toUpperCase();
     if (!/^[A-Z][A-Z0-9]{1,9}$/.test(key)) throw new ApiError(400, "Use a project key of 2–10 letters or numbers, starting with a letter.");
-    return ok(await prisma.project.create({ data: { workspaceId, key, name: text(body.name, "Project name", 100), description: text(body.description ?? "", "Description", 5000, false), members: { create: { userId: user.id, role: "ADMIN" } } } }), 201);
+    const name = text(body.name, "Project name", 100);
+    const description = text(body.description ?? "", "Description", 5000, false);
+    return ok(await prisma.$transaction(async tx => {
+      await tx.membership.upsert({ where: { workspaceId_userId: { workspaceId, userId: user.id } }, create: { workspaceId, userId: user.id, role: "MEMBER" }, update: {} });
+      return tx.project.create({ data: { workspaceId, key, name, description, members: { create: { userId: user.id, role: "ADMIN" } } } });
+    }), 201);
   }
   if (resource === "projects" && id) {
+    if (user.role === "employee" && method !== "GET") throw new ApiError(403, "Employees can only update the status of assigned issues.");
     const access = await projectAccess(user, id, method !== "GET" && !["issues", "reorder"].includes(action));
     if (!action && method === "GET") return ok(access.project);
     if (!action && method === "PATCH") return ok(await prisma.project.update({ where: { id }, data: { name: text(body.name, "Project name", 100), description: text(body.description ?? "", "Description", 5000, false) } }));
@@ -128,6 +178,7 @@ const handler = api(async (req, ctx) => {
         }
       }
       const label = url.searchParams.get("label");
+      if (user.role === "employee") where.AND = [{ assigneeId: user.id }];
       if (label) where.labels = { has: label };
       const sort = url.searchParams.get("sort") ?? "position";
       const orderBy = { [(["createdAt", "updatedAt", "title", "dueDate", "position", "number"].includes(sort) ? sort : "position")]: url.searchParams.get("direction") === "desc" ? "desc" : "asc" } as Prisma.TaskOrderByWithRelationInput;
@@ -136,39 +187,64 @@ const handler = api(async (req, ctx) => {
       const [issues, total] = await Promise.all([prisma.task.findMany({ where, include: issueInclude, orderBy: [orderBy, { id: "asc" }], skip: (page - 1) * size, take: size }), prisma.task.count({ where })]);
       return ok({ issues, total, page, size });
     }
-    if (action === "sprints" && method === "GET") return ok(await prisma.sprint.findMany({ where: { projectId: id }, orderBy: { createdAt: "desc" } }));
+    if (action === "sprints" && method === "GET") {
+      const sprints = await prisma.sprint.findMany({ where: { projectId: id }, orderBy: { createdAt: "desc" } });
+      if (user.role !== "employee") return ok(sprints);
+      const assigned = new Set((await prisma.task.findMany({ where: { projectId: id, assigneeId: user.id }, select: { id: true } })).map(task => task.id));
+      const visible = (value: Prisma.JsonValue) => Array.isArray(value) ? value.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.id === "string" && assigned.has(item.id)) : [];
+      return ok(sprints.map(sprint => ({ ...sprint, baseline: visible(sprint.baseline), result: visible(sprint.result) })));
+    }
     if (action === "sprints" && method === "POST") {
       const startsAt = date(body.startsAt ?? null), endsAt = date(body.endsAt ?? null);
       if (startsAt && endsAt && endsAt <= startsAt) throw new ApiError(400, "Sprint end must follow its start.");
       return ok(await prisma.sprint.create({ data: { projectId: id, name: text(body.name, "Sprint name", 100), goal: text(body.goal ?? "", "Goal", 2000, false), startsAt, endsAt } }), 201);
     }
     if (action === "reports" && method === "GET") {
-      const issues = await prisma.task.findMany({ where: { projectId: id }, select: { id: true, title: true, number: true, assigneeId: true, status: true, priority: true, estimate: true, createdAt: true, resolvedAt: true, assignee: { select: person } } });
+      const issues = await prisma.task.findMany({ where: { projectId: id, ...(user.role === "employee" ? { assigneeId: user.id } : {}) }, select: { id: true, title: true, number: true, assigneeId: true, status: true, priority: true, estimate: true, createdAt: true, resolvedAt: true, assignee: { select: person } } });
       const sprints = await prisma.sprint.findMany({ where: { projectId: id }, orderBy: { createdAt: "asc" } });
-      return ok({ issues, sprints, generatedAt: new Date() });
+      const assigned = new Set(issues.map(issue => issue.id));
+      const visible = (value: Prisma.JsonValue) => Array.isArray(value) ? value.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.id === "string" && assigned.has(item.id)) : [];
+      return ok({ issues, sprints: user.role === "employee" ? sprints.map(sprint => ({ ...sprint, baseline: visible(sprint.baseline), result: visible(sprint.result) })) : sprints, generatedAt: new Date() });
     }
   }
   if (resource === "issues" && !id && method === "POST") {
+    if (user.role !== "admin" && user.role !== "teamlead") throw new ApiError(403, "Only admins and team leads can create issues.");
     const projectId = text(body.projectId, "Project");
     await projectAccess(user, projectId);
     const type = choice(body.type ?? "TASK", ISSUE_TYPES, "issue type");
-    const parentId = body.parentId || null;
+    const parentId = optionalId(body.parentId, "Parent issue");
+    const assigneeId = optionalId(body.assigneeId, "Assignee");
+    const sprintId = optionalId(body.sprintId, "Sprint");
+    const status = choice(body.status ?? "PENDING", STATUSES, "status") as TaskStatus;
+    const progress = progressFor(status, 0);
+    const fields = { status, progress, note: noteFor(status, progress), resolvedAt: status === "COMPLETED" ? new Date() : null,
+      labels: labels(body.labels ?? []), component: text(body.component ?? "", "Component", 80, false),
+      dueDate: date(body.dueDate ?? null), estimate: integer(body.estimate ?? 0, "Estimate", 1000) };
     if (type === "SUBTASK" && !parentId) throw new ApiError(400, "A subtask needs a parent issue.");
     if (parentId) {
       const parent = await issueAccess(user, parentId);
       if (parent.projectId !== projectId || parent.type === "SUBTASK") throw new ApiError(400, "Choose a parent in this project that is not a subtask.");
     }
-    if (body.assigneeId) await projectAccess({ ...user, id: body.assigneeId }, projectId);
+    if (assigneeId) {
+      const employee = await prisma.user.findUnique({ where: { id: assigneeId }, select: { role: true } });
+      if (employee?.role !== "employee") throw new ApiError(400, "Choose an employee as the assignee.");
+    }
     return ok(await prisma.$transaction(async tx => {
       const project = await tx.project.update({ where: { id: projectId }, data: { nextNumber: { increment: 1 } } });
-      const task = await tx.task.create({ data: { projectId, number: project.nextNumber, title: text(body.title, "Summary", 300), description: text(body.description ?? "", "Description", 30000, false), type, priority: choice(body.priority ?? "MEDIUM", PRIORITIES, "priority"), assigneeId: body.assigneeId || null, reporterId: user.id, parentId, position: project.nextNumber, events: { create: { actorId: user.id, actorName: user.name, changes: { created: true, status: "PENDING" } } } }, include: issueInclude });
+      if (assigneeId) {
+        await tx.membership.upsert({ where: { workspaceId_userId: { workspaceId: project.workspaceId, userId: assigneeId } }, create: { workspaceId: project.workspaceId, userId: assigneeId, role: "MEMBER" }, update: {} });
+        await tx.projectMember.upsert({ where: { projectId_userId: { projectId, userId: assigneeId } }, create: { projectId, userId: assigneeId, role: "MEMBER" }, update: {} });
+      }
+      if (sprintId && !await tx.sprint.findFirst({ where: { id: sprintId, projectId, status: { not: "COMPLETED" } } })) throw new ApiError(400, "Choose an open sprint in this project.");
+      const task = await tx.task.create({ data: { ...fields, sprintId, projectId, number: project.nextNumber, title: text(body.title, "Summary", 300), description: text(body.description ?? "", "Description", 30000, false), type, priority: choice(body.priority ?? "MEDIUM", PRIORITIES, "priority"), assigneeId, reporterId: user.id, parentId, position: project.nextNumber, events: { create: { actorId: user.id, actorName: user.name, changes: { created: true, status } } } }, include: issueInclude });
       if (task.assigneeId && task.assigneeId !== user.id) await tx.notification.create({ data: { userId: task.assigneeId, taskId: task.id, message: `${user.name} assigned ${project.key}-${task.number} to you.` } });
       return task;
     }), 201);
   }
   if (resource === "issues" && id) {
     const current = await issueAccess(user, id);
-    if (!action && method === "GET") return ok(await prisma.task.findUniqueOrThrow({ where: { id }, include: { ...issueInclude, children: { select: { id: true, title: true, number: true, status: true } }, comments: { include: { user: { select: person } }, orderBy: { createdAt: "asc" } }, events: { orderBy: { createdAt: "desc" }, take: 100 }, attachments: { select: { id: true, name: true, size: true, createdAt: true } } } }));
+    if (user.role === "employee" && method !== "GET" && (method !== "PATCH" || !!action || Object.keys(body).some(key => !["status", "version"].includes(key)) || body.status === undefined)) throw new ApiError(403, "Employees can only update the status of assigned issues.");
+    if (!action && method === "GET") return ok(await prisma.task.findUniqueOrThrow({ where: { id }, include: { ...issueInclude, children: { where: user.role === "employee" ? { assigneeId: user.id } : {}, select: { id: true, title: true, number: true, status: true } }, comments: { include: { user: { select: person } }, orderBy: { createdAt: "asc" } }, events: { orderBy: { createdAt: "desc" }, take: 100 }, attachments: { select: { id: true, name: true, size: true, createdAt: true } } } }));
     if (!action && method === "PATCH") {
       const data: Prisma.TaskUncheckedUpdateInput = {};
       if (body.title !== undefined) data.title = text(body.title, "Summary", 300);
@@ -185,18 +261,20 @@ const handler = api(async (req, ctx) => {
         data.resolvedAt = status === "COMPLETED" ? current.resolvedAt ?? new Date() : null;
       }
       if (body.assigneeId !== undefined) {
-        if (body.assigneeId) await projectAccess({ ...user, id: text(body.assigneeId, "Assignee") }, current.projectId!);
-        data.assigneeId = body.assigneeId || null;
+        const assigneeId = optionalId(body.assigneeId, "Assignee");
+        if (assigneeId) await projectAccess({ ...user, id: assigneeId }, current.projectId!);
+        data.assigneeId = assigneeId;
       }
       if (body.sprintId !== undefined) {
-        if (body.sprintId && body.sprintId !== current.sprintId) {
-          const sprint = await prisma.sprint.findFirst({ where: { id: body.sprintId, projectId: current.projectId!, status: { not: "COMPLETED" } } });
+        const sprintId = optionalId(body.sprintId, "Sprint");
+        if (sprintId && sprintId !== current.sprintId) {
+          const sprint = await prisma.sprint.findFirst({ where: { id: sprintId, projectId: current.projectId!, status: { not: "COMPLETED" } } });
           if (!sprint) throw new ApiError(400, "Choose an open sprint in this project.");
         }
-        data.sprintId = body.sprintId || null;
+        data.sprintId = sprintId;
       }
       if (body.parentId !== undefined && body.parentId !== current.parentId) {
-        const parentId = body.parentId ? text(body.parentId, "Parent issue") : null;
+        const parentId = optionalId(body.parentId, "Parent issue");
         if (parentId) {
           let ancestor: string | null = parentId;
           const seen = new Set([id]);
@@ -212,8 +290,7 @@ const handler = api(async (req, ctx) => {
         data.parentId = parentId;
       }
       if (body.labels !== undefined) {
-        if (!Array.isArray(body.labels) || body.labels.length > 20) throw new ApiError(400, "Use at most 20 labels.");
-        data.labels = [...new Set<string>(body.labels.map((v: unknown) => text(v, "Label", 40)))];
+        data.labels = labels(body.labels);
       }
       if (body.component !== undefined) data.component = text(body.component, "Component", 80, false);
       if (body.dueDate !== undefined) data.dueDate = date(body.dueDate);
@@ -236,7 +313,7 @@ const handler = api(async (req, ctx) => {
           }
         }
         if (data.type === "SUBTASK" && await tx.task.count({ where: { parentId: id } })) throw new ApiError(400, "An issue with children cannot become a subtask.");
-        const changed = await tx.task.updateMany({ where: { id, version }, data: { ...data, version: { increment: 1 } } });
+        const changed = await tx.task.updateMany({ where: { id, version, ...(user.role === "employee" ? { assigneeId: user.id } : {}) }, data: { ...data, version: { increment: 1 } } });
         if (!changed.count) throw new ApiError(409, "This issue changed. Reload it before saving again.");
         await tx.activityEvent.create({ data: { taskId: id, actorId: user.id, actorName: user.name, changes } });
         if (typeof data.assigneeId === "string" && data.assigneeId !== user.id && data.assigneeId !== current.assigneeId) await tx.notification.create({ data: { userId: data.assigneeId, taskId: id, message: `${user.name} assigned an issue to you: ${current.title}` } });
@@ -246,7 +323,11 @@ const handler = api(async (req, ctx) => {
     if (!action && method === "DELETE") {
       await projectAccess(user, current.projectId!, true);
       if (await prisma.task.count({ where: { parentId: id } })) throw new ApiError(400, "Delete or move subtasks first.");
-      await prisma.task.delete({ where: { id } }); return ok({ ok: true });
+      await prisma.$transaction(async tx => {
+        await tx.notification.updateMany({ where: { taskId: id }, data: { taskId: null } });
+        await tx.task.delete({ where: { id } });
+      });
+      return ok({ ok: true });
     }
     if (action === "comments" && method === "POST") {
       const comment = text(body.body, "Comment", 10000);
@@ -301,8 +382,7 @@ const handler = api(async (req, ctx) => {
     if (method === "PATCH") { await prisma.notification.updateMany({ where: { userId: user.id, ...(id ? { id } : {}) }, data: { readAt: new Date() } }); return ok({ ok: true }); }
   }
   if (resource === "preferences" && method === "PATCH") {
-    const preferences = body.preferences;
-    if (!preferences || typeof preferences !== "object" || Array.isArray(preferences) || JSON.stringify(preferences).length > 20000) throw new ApiError(400, "Invalid preferences.");
+    const preferences = validatePreferences(body.preferences);
     return ok(await prisma.user.update({ where: { id: user.id }, data: { preferences }, select: { preferences: true } }));
   }
   throw new ApiError(404, "Endpoint not found.");
