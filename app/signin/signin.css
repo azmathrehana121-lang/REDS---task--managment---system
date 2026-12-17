@@ -104,23 +104,4 @@
   .reds-signin-side { place-items:start center; padding-top:8px; }
 }
 @media(max-width:600px) { .reds-signin-card { padding:22px; border-radius:26px; } }
-@media (prefers-color-scheme: light) {
-  html:has(.reds-signin) { color-scheme: light; --bg: #f4f7f8; }
-  .reds-signin { color: #172b35; }
-  .reds-signin-brand h1, .reds-signin-card h2 { color: #172b35; text-shadow: none; }
-  .reds-signin-wordmark > span, .reds-signin-wordmark sup { color: #23832b; text-shadow: 0 2px 18px #5bbc5526; }
-  .reds-signin-intro, .reds-signin-card-intro, .reds-signin-account, .reds-signin-help { color: #526375; }
-  .reds-signin-footnote { color: #5d6b7b; }
-  .reds-signin-teams b { color: #263c49; }
-  .reds-signin .reds-signin-card { background: rgba(255,255,255,.9); border: 1px solid #cfdae0; box-shadow: 0 16px 50px #233d501a; }
-  .reds-signin-form label { color: #334b5b; }
-  .reds-signin .reds-signin-form input { color: #172b35; background: #ffffff; border-color: #b8c7d0; }
-  .reds-signin-form input::placeholder { color: #687b8d; }
-  .reds-signin-form input:focus { border-color: #278734; box-shadow: 0 0 0 3px #27873420; }
-  .reds-signin-form input:autofill { -webkit-text-fill-color: #172b35; box-shadow: 0 0 0 1000px #f0f7ef inset; caret-color: #172b35; }
-  .reds-signin .reds-password-toggle { color: #526375; }
-  .reds-signin-account a { color: #216e2c; }
-  .reds-signin-account a:hover { color: #14521e; }
-  .reds-signin-error { color: #a71938; background: #fff0f2; border-color: #e7a5b2; }
-  .reds-signin :focus-visible { outline-color: #278734; }
-}
+
