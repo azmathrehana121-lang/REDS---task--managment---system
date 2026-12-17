@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (password.length > 128) return NextResponse.json({ error: "Password is too long" }, { status: 400 });
 
   try {
-    const user = await prisma.user.create({ data: { name: name.slice(0, 80), email, password: await hashPassword(password), role: "OPERATOR" }, select: { id: true, name: true, email: true, role: true } });
+    const user = await prisma.user.create({ data: { name: name.slice(0, 80), email, password: await hashPassword(password), role: "employee" }, select: { id: true, name: true, email: true, role: true } });
     await setSessionCookie(user.id);
     return NextResponse.json(user, { status: 201 });
   } catch (error: unknown) {
