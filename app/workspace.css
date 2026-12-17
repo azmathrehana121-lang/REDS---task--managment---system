@@ -1271,3 +1271,47 @@
     padding: 18px;
   }
 }
+.wk-password-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wk-password-controls input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.wk-password-controls button {
+  flex: 0 0 auto;
+}
+.wk-project-dropdown { position: relative; width: 100%; }
+.wk-project-dropdown summary { display: flex; justify-content: space-between; gap: 12px; align-items: center; cursor: pointer; list-style: none; padding: 14px 16px; border: 1px solid #ffffff26; border-radius: 16px; background: #ffffff08; color: inherit; }
+.wk-project-dropdown summary::-webkit-details-marker { display: none; }
+.wk-project-dropdown summary:focus-visible { outline: 2px solid #83ef80; outline-offset: 3px; }
+.wk-project-options { position: absolute; top: calc(100% + 8px); left: 0; min-width: 100%; z-index: 100; padding: 6px; border: 1px solid #ffffff26; border-radius: 14px; background: #171e2d; box-shadow: 0 12px 30px #0008; max-height: 300px; overflow-y: auto; }
+.wk-project-options button { display: block; width: 100%; text-align: left; padding: 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.wk-project-options button:hover, .wk-project-options button:focus-visible { background: #ffffff12; }
+.wk-project-options .wk-project-create { color: #83ef80; }
+.wk-project-options p { padding: 8px; margin: 0; }
+.wk-add-person { width: auto; min-width: 180px; }
+.wk-add-person > summary { background: linear-gradient(#8aee83, #43b64c); color: #081b0b; font-weight: 700; }
+.wk-add-person > .wk-project-options {
+  left: auto;
+  right: 0;
+  top: calc(100% + 12px);
+  min-width: 230px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.wk-app .wk-add-person .wk-project-options button {
+  padding: 12px 18px;
+  margin: 0;
+  white-space: nowrap;
+  border-radius: 10px;
+}
+.wk-app .wk-add-person .wk-project-options button + button {
+  margin-top: 8px;
+}
+.wk-add-person-chevron { flex-shrink: 0; transition: transform .2s ease; }
+.wk-add-person[open] .wk-add-person-chevron { transform: rotate(180deg); }
