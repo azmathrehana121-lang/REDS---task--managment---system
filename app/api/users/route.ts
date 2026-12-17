@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const actor = await getCurrentUser();
   if (!actor) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  if (actor.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
+  if (actor.role !== "admin") return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
 
   const users = await prisma.user.findMany({
     select: { id: true, name: true, email: true, role: true, createdAt: true, updatedAt: true },
@@ -22,7 +22,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const actor = await getCurrentUser();
   if (!actor) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  if (actor.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
+  if (actor.role !== "admin") return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
 
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   if (password.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   if (password.length > 128) return NextResponse.json({ error: "Password is too long" }, { status: 400 });
   try {
-    const user = await prisma.user.create({ data: { name: email.split("@")[0].slice(0, 80) || "New user", email, password: await hashPassword(password), role: "OPERATOR" }, select: { id: true, name: true, email: true, role: true } });
+    const user = await prisma.user.create({ data: { name: email.split("@")[0].slice(0, 80) || "New user", email, password: await hashPassword(password), role: "employee" }, select: { id: true, name: true, email: true, role: true } });
     return NextResponse.json(user, { status: 201 });
   } catch (error: unknown) {
     if (typeof error === "object" && error && "code" in error && error.code === "P2002") return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 });
