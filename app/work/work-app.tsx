@@ -10,7 +10,7 @@ type Project = { id: string; name: string; key: string; description: string; wor
 type Workspace = { id: string; name: string; members: { role: string }[]; projects: Project[] };
 type Snapshot = { id: string; estimate: number; status: string };
 type Sprint = { id: string; name: string; goal: string; status: string; startsAt: string | null; endsAt: string | null; completedAt: string | null; baseline: Snapshot[]; result: Snapshot[] };
-type Issue = { id: string; title: string; description: string; number: number; type: string; priority: string; status: string; assigneeId: string | null; assignee: Person | null; reporter: Person | null; labels: string[]; component: string; dueDate: string | null; estimate: number; sprintId: string | null; parentId: string | null; projectId: string; position: number; version: number; project: Project; createdAt: string; resolvedAt: string | null };
+type Issue = { id: string; title: string; description: string; number: number; type: string; priority: string; status: string; assigneeId: string | null; assignee: Person | null; reporter: Person | null; labels: string[]; component: string; dueDate: string | null; estimate: number; sprintId: string | null; parentId: string | null; projectId: string; position: number; version: number; project: Project; createdAt: string; backlogEnteredAt: string | null; resolvedAt: string | null };
 type Detail = Issue & { comments: { id: string; body: string; user: Person; createdAt: string }[]; events: { id: string; actorName: string; changes: Record<string, unknown>; createdAt: string }[]; attachments: { id: string; name: string; size: number }[]; children: { id: string; title: string; number: number; status: string }[] };
 type Notice = { id: string; message: string; taskId: string | null; readAt: string | null; createdAt: string };
 type Filters = { q: string; status: string; type: string; priority: string; assigneeId: string; sprintId: string; label: string; sort: string; direction: string };
@@ -23,6 +23,17 @@ const names: Record<string, string> = { PENDING: "To do", IN_PROGRESS: "In progr
 const views = ["Summary", "Board", "Backlog", "Issues", "Reports", "People"];
 const label = (s: string) => names[s] ?? s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
 const day = (s: string | null) => s ? new Date(s).toLocaleDateString() : "—";
+function deadlineLabel(dueDate: string | null) {
+  if (!dueDate) return "No due date";
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const due = new Date(dueDate.slice(0, 10) + "T00:00:00Z").getTime();
+  const days = Math.round((due - today) / 86400000);
+  if (!Number.isFinite(days)) return "No due date";
+  if (days === 0) return "Due today";
+  const count = Math.abs(days);
+  return `${count} ${count === 1 ? "day" : "days"} ${days < 0 ? "overdue" : "left"}`;
+}
 
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(`/api/work/${path}`, { method, cache: "no-store", ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
@@ -273,7 +284,7 @@ export function WorkApp() {
         {view === "Backlog" && <>
           {canCreateWorkspaceOrProject && projectAdmin && <button disabled={busy} onClick={() => setModal("sprint")}>+ Create sprint</button>}
           {[...sprints.filter(s => s.status !== "COMPLETED"), { id: "", name: "Backlog", status: "BACKLOG", goal: "Work not assigned to a sprint", startsAt: null, endsAt: null }].map(s => <section className="wk-panel wk-sprint" key={s.id} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(e.dataTransfer.getData("text/plain"), { sprintId: s.id || null }); }}><div className="wk-section-head"><div><h2>{s.name} <span className="wk-status">{label(s.status)}</span></h2><p>{s.goal} {s.endsAt && `· Ends ${day(s.endsAt)}`}</p></div>{canCreateWorkspaceOrProject && projectAdmin && s.id && <button disabled={busy} onClick={() => void run(async () => { await request(`sprints/${s.id}`, "PATCH", { status: s.status === "PLANNED" ? "ACTIVE" : "COMPLETED" }); await refresh(); setMessage(s.status === "ACTIVE" ? "Sprint completed. Unfinished issues returned to the backlog." : "Sprint started."); })}>{s.status === "PLANNED" ? "Start sprint" : "Complete sprint"}</button>}</div>
-            {issues.filter(i => (i.sprintId ?? "") === s.id).map((i, index, list) => <div className="wk-backlog-row" draggable={!busy && canCreateWorkspaceOrProject} onDragStart={e => e.dataTransfer.setData("text/plain", i.id)} key={i.id}><span>{project.key}-{i.number}</span><button className="wk-link" onClick={() => void run(() => openIssue(i.id))}>{i.title}</button><span>{i.estimate} pts</span>{canCreateWorkspaceOrProject && <Select title="Sprint" value={i.sprintId ?? ""} blank="Backlog" options={sprints.filter(c => c.status !== "COMPLETED").map(c => ({ value: c.id, label: c.name }))} onChange={v => move(i.id, { sprintId: v || null })} />}{canCreateWorkspaceOrProject && <button disabled={busy || index === 0} aria-label={`Move ${i.title} up`} onClick={() => void run(async () => { const previous = list[index - 1]; await request(`projects/${projectId}/reorder`, "POST", { taskId: i.id, beforeId: previous.id, version: i.version, mode: "backlog" }); await refresh(); })}>Move up</button>}</div>)}
+            {issues.filter(i => (i.sprintId ?? "") === s.id).map((i, index, list) => <div className="wk-backlog-row" draggable={!busy && canCreateWorkspaceOrProject} onDragStart={e => e.dataTransfer.setData("text/plain", i.id)} key={i.id}><span>{project.key}-{i.number}</span><button className="wk-link" onClick={() => void run(() => openIssue(i.id))}>{i.title}</button><span className="wk-backlog-age" title={i.dueDate ? `Due ${day(i.dueDate)}` : "No due date set"}>{deadlineLabel(i.dueDate)}</span>{canCreateWorkspaceOrProject && <Select title="Sprint" value={i.sprintId ?? ""} blank="Backlog" options={sprints.filter(c => c.status !== "COMPLETED").map(c => ({ value: c.id, label: c.name }))} onChange={v => move(i.id, { sprintId: v || null })} />}{canCreateWorkspaceOrProject && <button disabled={busy || index === 0} aria-label={`Move ${i.title} up`} onClick={() => void run(async () => { const previous = list[index - 1]; await request(`projects/${projectId}/reorder`, "POST", { taskId: i.id, beforeId: previous.id, version: i.version, mode: "backlog" }); await refresh(); })}>Move up</button>}</div>)}
             {!issues.some(i => (i.sprintId ?? "") === s.id) && <p className="wk-muted">No matching issues in this group.</p>}
           </section>)}
         </>}
