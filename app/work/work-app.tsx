@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -235,7 +236,123 @@ export function WorkApp() {
     <footer><span>{project?.key}-{issue.number}</span><span title={issue.assignee?.email}>{issue.assignee?.name ?? "Unassigned"}</span></footer>
   </article>;
 
-  if (loading) return <main className="wk-loading">Loading your workspace…</main>;
+  // Updated skeleton loading section
+//   if (loading) {
+//   return (
+//     <main className="wk-loading" aria-label="Loading workspace">
+//       <div className="wk-loading-inner">
+//         <div className="wk-skeleton-title wk-skeleton-pulse" />
+
+//         <div className="wk-skeleton-grid">
+//           {[1, 2, 3].map((item) => (
+//             <section className="wk-skeleton-card" key={item}>
+//               <div className="wk-skeleton-line medium wk-skeleton-pulse" />
+//               <div className="wk-skeleton-line wk-skeleton-pulse" />
+//               <div className="wk-skeleton-line short wk-skeleton-pulse" />
+//             </section>
+//           ))}
+//         </div>
+
+//         <span className="wk-sr-only">Loading your workspace…</span>
+//       </div>
+//     </main>
+//   );
+// }
+  
+
+  
+if (loading) {
+  return (
+    <div className="wk-app wk-loading-app" aria-label="Loading workspace">
+      <div className="wk-spectrum" aria-hidden="true" />
+
+      {/* Header skeleton */}
+      <header className="wk-global wk-skeleton-nav">
+        <div className="wk-skeleton-logo" />
+        <div className="wk-skeleton-nav-center" />
+        <div className="wk-skeleton-profile">
+          <div className="wk-skeleton-avatar" />
+          <div className="wk-skeleton-profile-text" />
+        </div>
+      </header>
+
+      <div className="wk-loading-layout">
+        {/* Sidebar skeleton */}
+        <aside className="wk-sidebar wk-skeleton-sidebar">
+          <div className="wk-skeleton-project" />
+          <div className="wk-skeleton-sidebar-heading" />
+
+          <div className="wk-skeleton-nav-list">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <div className="wk-skeleton-nav-item" key={i}>
+                <span className="wk-skeleton-icon" />
+                <span className="wk-skeleton-line" />
+              </div>
+            ))}
+          </div>
+
+          <div className="wk-skeleton-sidebar-footer">
+            <div className="wk-skeleton-avatar" />
+            <div className="wk-skeleton-profile-text" />
+          </div>
+        </aside>
+
+        {/* Main content skeleton */}
+        <main className="wk-main wk-skeleton-main">
+          <div className="wk-skeleton-heading">
+            <div className="wk-skeleton-title" />
+            <div className="wk-skeleton-subtitle" />
+          </div>
+
+          {/* Summary cards */}
+          <div className="wk-skeleton-cards">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div className="wk-skeleton-card" key={i}>
+                <div className="wk-skeleton-line short" />
+                <div className="wk-skeleton-number" />
+                <div className="wk-skeleton-line medium" />
+              </div>
+            ))}
+          </div>
+
+          {/* Main content panels */}
+          <div className="wk-skeleton-content">
+            <div className="wk-skeleton-panel">
+              <div className="wk-skeleton-panel-heading" />
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div className="wk-skeleton-row" key={i}>
+                  <span className="wk-skeleton-icon" />
+                  <span className="wk-skeleton-line" />
+                  <span className="wk-skeleton-line small" />
+                </div>
+              ))}
+            </div>
+
+            <div className="wk-skeleton-panel">
+              <div className="wk-skeleton-panel-heading" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div className="wk-skeleton-task" key={i}>
+                  <div className="wk-skeleton-line medium" />
+                  <div className="wk-skeleton-line short" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer skeleton */}
+          <footer className="wk-footer wk-footer-skeleton" aria-hidden="true">
+            <span className="wk-skeleton-line wk-footer-skeleton-left" />
+            <span className="wk-skeleton-line wk-footer-skeleton-right" />
+          </footer>
+        </main>
+      </div>
+
+      <span className="wk-sr-only">Loading workspace...</span>
+    </div>
+  );
+}
+
+
   return <div className="wk-app" data-view={view}>
     <div className="wk-spectrum" aria-hidden="true" />
     <header className="wk-global"><a className="wk-brand" href="/work"><span className="wk-wordmark">REDS</span><sup>™</sup><span className="wk-product">Task Hub</span></a><div className="wk-global-actions"><span className="wk-profile">{user?.role === "admin" ? "Admin" : user?.role === "teamlead" ? "Team Lead" : user?.role === "employee" ? "Employee" : ""}</span><button onClick={() => void run(async () => { await fetch("/api/auth/signout", { method: "POST" }); window.location.href = new URL("/signin", window.location.origin).href; })}>Sign out</button></div></header>
